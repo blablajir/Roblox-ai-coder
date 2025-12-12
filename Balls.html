@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI for Roblox & Lua (OpenAI)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/ace.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/mode-lua.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/theme-monokai.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/theme-chrome.js"></script>
+    
+    <style>
+        :root {
+            --primary: #10a37f; /* OpenAI Green */
+            --bg: #f4f4f9;
+            --surface: #ffffff;
+            --text: #333333;
+            --border: #ddd;
+            --console-bg: #2d2d2d;
+            --console-text: #00ff00;
+        }
+
+        [data-theme="dark"] {
+            --primary: #10a37f;
+            --bg: #121212;
+            --surface: #1e1e1e;
+            --text: #e0e0e0;
+            --border: #333;
+            --console-bg: #000;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            transition: background-color 0.3s, color 0.3s;
+            line-height: 1.6;
+        }
+
+        /* Layout */
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+
+        h1 { font-size: 1.5rem; margin: 0; }
+        .tagline { font-size: 0.9rem; opacity: 0.7; }
+
+        /* Form Elements */
+        .card {
+            background: var(--surface);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9rem; }
+        
+        input[type="text"], select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--text);
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        textarea { resize: vertical; min-height: 100px; }
+
+        .row { display: flex; gap: 15px; flex-wrap: wrap; }
+        .col { flex: 1; min-width: 200px; }
+
+        /* Radio Group */
+        .radio-group { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
+        .radio-label {
+            display: flex; align-items: center; gap: 5px;
+            background: var(--bg); padding: 8px 12px;
+            border-radius: 20px; border: 1px solid var(--border);
+            cursor: pointer; font-size: 0.85rem;
+        }
+        input[type="radio"]:checked + span { color: var(--primary); font-weight: bold; }
+
+        /* Presets */
+        .presets { margin-bottom: 15px; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 5px; }
+        .chip {
+            white-space: nowrap; background: var(--bg); border: 1px solid var(--primary); color: var(--primary);
+            padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; cursor: pointer;
+        }
+
+        /* Buttons */
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+        
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity 0.2s;
+            flex: 1;
+        }
+        
+        button:active { transform: scale(0.98); }
+        
+        .btn-primary { background-color: var(--primary); color: white; flex: 2; min-width: 150px; }
+        .btn-secondary { background-color: var(--bg); border: 1px solid var(--border); color: var(--text); }
+        .btn-danger { background-color: #ff4444; color: white; }
+
+        /* Editor & Console */
+        #editor { 
+            height: 400px; 
+            width: 100%; 
+            border-radius: 8px; 
+            border: 1px solid var(--border);
+            margin-bottom: 15px;
+        }
+
+        .console {
+            background: var(--console-bg);
+            color: var(--console-text);
+            padding: 10px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            max-height: 100px;
+            overflow-y: auto;
+            border-left: 4px solid var(--primary);
+        }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 1000;
+            display: none; justify-content: center; align-items: center; flex-direction: column;
+            color: white;
+        }
+        .spinner {
+            border: 4px solid rgba(255,255,255,0.3); border-radius: 50%; border-top: 4px solid white;
+            width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 10px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* API Key Input */
+        .api-key-section { margin-bottom: 20px; padding: 10px; background: #d1e7dd; color: #0f5132; border-radius: 8px; }
+        .api-key-section input { margin-bottom: 0; border-color: #badbcc; }
+
+        /* Theme Toggle */
+        .theme-toggle { background: none; border: none; font-size: 1.2rem; padding: 5px; flex: 0; }
+
+        @media (max-width: 600px) {
+            .btn-group button { flex: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loader">
+    <div class="spinner"></div>
+    <div>Asking OpenAI...</div>
+</div>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>Roblox AI Scripter</h1>
+            <div class="tagline">Powered by OpenAI &bull; Mobile-ready Lua generation</div>
+        </div>
+        <button class="theme-toggle" id="themeBtn" title="Toggle Theme">🌙</button>
+    </header>
+
+    <div class="api-key-section">
+        <label>🔑 OpenAI API Key (Required)</label>
+        <input type="password" id="apiKey" placeholder="sk-...">
+        <div style="font-size: 0.8rem; margin-top: 5px;">Key is stored locally in your browser.</div>
+    </div>
+
+    <div class="card">
+        <div class="row">
+            <div class="col">
+                <label>Script Name</label>
+                <input type="text" id="scriptName" value="NewScript" placeholder="e.g., FireSword">
+            </div>
+            <div class="col">
+                <label>Script Type</label>
+                <select id="scriptType">
+                    <option value="Plain Lua">Plain Lua</option>
+                    <option value="LocalScript">LocalScript (Client)</option>
+                    <option value="ServerScript">ServerScript (Server)</option>
+                    <option value="ModuleScript">ModuleScript</option>
+                    <option value="Tool Script">Tool Script</option>
+                </select>
+            </div>
+        </div>
+
+        <label>Output Style</label>
+        <div class="radio-group">
+            <label class="radio-label"><input type="radio" name="style" value="Simple" checked> <span>Simple</span></label>
+            <label class="radio-label"><input type="radio" name="style" value="Feature-rich"> <span>Feature-rich</span></label>
+            <label class="radio-label"><input type="radio" name="style" value="Optimized for mobile"> <span>Mobile Optimized</span></label>
+        </div>
+
+        <label>Quick Presets</label>
+        <div class="presets" id="presetsContainer">
+            </div>
+
+        <label>Task Description</label>
+        <textarea id="taskDesc" placeholder="Describe what you want the script to do in plain English..."></textarea>
+
+        <div style="margin: 10px 0;">
+            <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                <input type="checkbox" id="safetyCheck" style="width: auto; margin-right: 10px;"> 
+                I will test code in a safe environment.
+            </label>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn-primary" onclick="generateCode()">✨ Generate Script</button>
+            <button class="btn-secondary" onclick="clearInputs()">Clear</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <label style="margin:0;">Generated Code</label>
+            <div class="btn-group" style="margin:0; gap: 5px;">
+                <button class="btn-secondary" style="padding: 5px 10px; font-size: 0.8rem;" onclick="copyCode()">📋 Copy</button>
+                <button class="btn-secondary" style="padding: 5px 10px; font-size: 0.8rem;" onclick="downloadCode()">💾 Download</button>
+            </div>
+        </div>
+        
+        <div id="editor">-- Generated code will appear here...</div>
+        
+        <div class="console" id="consoleLog">
+            > System ready. Waiting for input...
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Constants & Config ---
+    const PRESETS = [
+        { label: "Mobile Joystick", desc: "Make a LocalScript that adds a mobile-friendly joystick and jump button UI", type: "LocalScript" },
+        { label: "Fire Sword", desc: "Create a tool script that deals 60 fire damage on hit and colors the hit humanoid black", type: "Tool Script" },
+        { label: "1v5 Stickman", desc: "Make a 1v5 stickman battle setup. If the yellow protagonist wins, play a victory sound.", type: "ServerScript" },
+        { label: "Kill Part", desc: "Create a simple part that kills a player when they touch it.", type: "ServerScript" }
+    ];
+
+    // --- Editor Setup ---
+    let editor = ace.edit("editor");
+    editor.setTheme("ace/theme/chrome"); // Default light
+    editor.session.setMode("ace/mode/lua");
+    editor.setOptions({
+        fontSize: "14px",
+        showPrintMargin: false,
+        wrap: true
+    });
+
+    // --- State Management ---
+    const els = {
+        apiKey: document.getElementById('apiKey'),
+        scriptName: document.getElementById('scriptName'),
+        scriptType: document.getElementById('scriptType'),
+        taskDesc: document.getElementById('taskDesc'),
+        safetyCheck: document.getElementById('safetyCheck'),
+        console: document.getElementById('consoleLog'),
+        loader: document.getElementById('loader'),
+        body: document.body,
+        themeBtn: document.getElementById('themeBtn')
+    };
+
+    // --- Initialization ---
+    function init() {
+        // Load API Key
+        const savedKey = localStorage.getItem('openai_api_key');
+        if (savedKey) els.apiKey.value = savedKey;
+
+        // Render Presets
+        const presetContainer = document.getElementById('presetsContainer');
+        PRESETS.forEach(p => {
+            const btn = document.createElement('div');
+            btn.className = 'chip';
+            btn.innerText = p.label;
+            btn.onclick = () => {
+                els.taskDesc.value = p.desc;
+                els.scriptType.value = p.type;
+                log(`Loaded preset: ${p.label}`);
+            };
+            presetContainer.appendChild(btn);
+        });
+
+        // Theme Handling
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        applyTheme(savedTheme);
+
+        // API Key Listener
+        els.apiKey.addEventListener('input', (e) => {
+            localStorage.setItem('openai_api_key', e.target.value);
+        });
+    }
+
+    // --- Core Functions ---
+
+    function log(msg, type = 'info') {
+        const line = document.createElement('div');
+        line.innerText = `> ${msg}`;
+        if (type === 'error') line.style.color = '#ff6b6b';
+        if (type === 'success') line.style.color = '#51cf66';
+        els.console.appendChild(line);
+        els.console.scrollTop = els.console.scrollHeight;
+    }
+
+    async function generateCode() {
+        // Validation
+        if (!els.apiKey.value) { log("Error: Please enter an OpenAI API Key.", "error"); return; }
+        if (!els.taskDesc.value.trim()) { log("Error: Task description cannot be empty.", "error"); return; }
+        if (!els.safetyCheck.checked) { log("Error: Please check the safety agreement box.", "error"); return; }
+
+        const apiKey = els.apiKey.value;
+        const style = document.querySelector('input[name="style"]:checked').value;
+        
+        // Construct Prompt
+        const systemPrompt = `You are an AI code generator specialized in Roblox Studio and Lua. Produce only working Lua code.
+Target script type: ${els.scriptType.value}.
+Output style: ${style}.
+Requirements: 
+1. Keep code readable and commented.
+2. If Style is 'Simple', avoid heavy trails/particles.
+3. Make remote calls explicit (RemoteEvent/RemoteFunction) if needed.
+4. Ensure mobile-friendly controls for client scripts.
+5. If request implies client-side logic only, do not modify server state.
+6. START with a short comment summary of what the script does.
+7. Wrap code strictly in markdown like \`\`\`lua ... \`\`\`.
+8. Do not add conversational filler before or after the code block.`;
+
+        const userMessage = els.taskDesc.value;
+
+        // UI Updates
+        els.loader.style.display = 'flex';
+        log("Sending request to OpenAI...", "info");
+
+        try {
+            const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
+                body: JSON.stringify({
+                    model: "gpt-4o-mini", // Fast and cost-effective
+                    messages: [
+                        { role: "system", content: systemPrompt },
+                        { role: "user", content: userMessage }
+                    ],
+                    temperature: 0.7
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                throw new Error(data.error.message);
+            }
+
+            const aiText = data.choices[0].message.content;
+            
+            // Extract Code Block
+            const codeMatch = aiText.match(/```lua([\s\S]*?)```/) || aiText.match(/```([\s\S]*?)```/);
+            const cleanCode = codeMatch ? codeMatch[1].trim() : aiText;
+
+            editor.setValue(cleanCode);
+            editor.clearSelection();
+            log("Generation successful!", "success");
+
+        } catch (error) {
+            log(`Generation failed: ${error.message}`, "error");
+        } finally {
+            els.loader.style.display = 'none';
+        }
+    }
+
+    function downloadCode() {
+        const code = editor.getValue();
+        const blob = new Blob([code], { type: "text/plain" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        let filename = els.scriptName.value.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+        if(!filename) filename = "script";
+        
+        a.href = url;
+        a.download = `${filename}.lua`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        log(`Downloaded ${filename}.lua`, "success");
+    }
+
+    function copyCode() {
+        const code = editor.getValue();
+        navigator.clipboard.writeText(code).then(() => {
+            log("Code copied to clipboard!", "success");
+        });
+    }
+
+    function clearInputs() {
+        els.taskDesc.value = "";
+        editor.setValue("-- Cleared");
+        log("Inputs cleared.");
+    }
+
+    // --- Theme Toggle ---
+    els.themeBtn.onclick = () => {
+        const current = document.body.getAttribute('data-theme');
+        const newTheme = current === 'dark' ? 'light' : 'dark';
+        applyTheme(newTheme);
+    };
+
+    function applyTheme(theme) {
+        document.body.setAttribute('data-theme', theme);
+        els.themeBtn.innerText = theme === 'dark' ? '☀️' : '🌙';
+        editor.setTheme(theme === 'dark' ? "ace/theme/monokai" : "ace/theme/chrome");
+        localStorage.setItem('theme', theme);
+    }
+
+    // Run Init
+    init();
+
+</script>
+
+</body>
+</html>
